@@ -17,7 +17,7 @@ def hash_decode(password):
 def password_citeria(password,username=None):
     if password == username:
         valid = False
-        message = "You cant use username also as password"
+        message = "You can't use username also as password"
     elif len(password) < 9 or  not any( char in password for char  in string.punctuation):
         valid = False
         message = "Password can't be lesser than 9 characters and must contain a special character"
@@ -33,6 +33,9 @@ def validate_password(validating_password,typed_password):
     typed_password = typed_password.encode("utf-8")
     is_valid = bcrypt.checkpw(typed_password,val_password)
     return is_valid
+
+
+
 def backup_setup(username):
     questions = ["What is your best friends name","What's your mothers maiden name","create a question"]
     question_box = st.selectbox("Security questions",questions)
@@ -48,6 +51,7 @@ def backup_setup(username):
             st.success("Security question succesfully set")
             return True
 
+
 def change_phase(step,target,by="="):
     if by == "=":
        st.session_state[target[0]][target[1]]= step
@@ -57,6 +61,7 @@ def change_phase(step,target,by="="):
 
 def display_next(target_list):
     st.button("Next",on_click=change_phase,args=(1,[target_list[0],target_list[1]],"+"))
+
 
 def next_settings(target):
     if st.button("Next"):

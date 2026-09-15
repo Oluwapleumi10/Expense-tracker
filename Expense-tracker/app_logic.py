@@ -108,6 +108,18 @@ def item_to_category(category_dic):
    return item_to_cat
 
 
+@st.cache_data
+def get_min_max_date(data,get_stats,date_column="Date"):
+   data_dates = pd.to_datetime(data[date_column],format="mixed")
+   if get_stats == "min":
+      stats_value = data_dates.min()
+   elif get_stats == "max":
+      stats_value = data_dates.max()
+   else:
+     raise ValueError("Must be 'min' or 'max' ")
+   return stats_value
+
+
 
 def clean_column(data,column):
    data[column].str.strip().str.title()

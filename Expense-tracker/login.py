@@ -1,7 +1,6 @@
 import streamlit as st
 from api_connect import supasafe,fetch_user,create_user
 import time
-import string
 from utils import hash_decode,validate_password,backup_setup,change_phase,display_next,change_password,reset_state,password_citeria
 
 #Created a navigation state for navigating through different sections of the login
@@ -39,21 +38,15 @@ if "reg_counter" not in st.session_state:
 if st.session_state.navigation["phase"] == 0:
     tabs1,tabs2 = st.tabs(["Login","Registration"])
     with tabs1:
-        #Registration tab
+        #Login tab
         username = st.text_input("Username",key="Username")
         password = st.text_input("Password",key="Password",type="password")
-        auth = fetch_user(username,mode="verification")
         if st.button("Login"):
+            auth = fetch_user(username,mode="verification")
             if auth:
                 auth_password = auth[0]["Password"]
                 #check if user passsword password has been hashed if not , hash it 
-                if "$2b$" in auth_password:
-                    is_valid = validate_password(auth_password,password)
-                else:#<-Temporary change until all user's password has been hashed
-                    send_to_supabase = hash_decode(auth_password)
-                    is_valid = validate_password(send_to_supabase,password)
-                    if is_valid:
-                      supasafe.table("Users").update({"Password" : send_to_supabase}).eq("Username",username).execute()
+                is_valid = validate_password(auth_password,password)
                 if is_valid:
                   #Create a cookie for autologin
                   controller.set("saved_username",value=username,max_age=1382400)
@@ -76,7 +69,7 @@ if st.session_state.navigation["phase"] == 0:
             username_exist = fetch_user(usern=new_username)
             #If it doesnt exist yet , check their password  
             if not username_exist:
-                #Check if the user password meets the citeria of  9 charaters and a special character
+                #Check if the user password meets all the password citeria
                 valid_pass,pass_message = password_citeria(new_password,new_username)
                 if not valid_pass:
                     st.error(pass_message)
@@ -86,7 +79,7 @@ if st.session_state.navigation["phase"] == 0:
                     #If citeria was met , hash the users password for security purposes
                     st.session_state.auth["hpass"] = hash_decode(new_password)
                     #Create the users profile on supabase , send the hashed passowrd
-                    create_user(new_username,st.session_state.auth["hpass"])
+                    create_user({"Username": new_username,"Password" : st.session_state.auth["hpass"]},"Users")
                     st.success("Account created successfully!")
                     st.session_state.navigation["phase"] = 1
                     st.session_state.reg_counter += 1
