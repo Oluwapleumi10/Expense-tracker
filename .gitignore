@@ -4,3 +4,5 @@ __pychache__/
 *.pyc
 Expense-tracker/__pycache__/layout.cpython-313.pyc
 Expense-tracker/__pycache__/layout.cpython-313.pyc
+Expense-tracker/test.py
+Expense-tracker/code_archive.py
