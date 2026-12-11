@@ -8,17 +8,17 @@ import analysis_logic as alg
 import app_logic as lg
 from analysis_logic import GRAPH_INFO
 
-s_username = st.session_state.username
+display_name = st.session_state.display_name
 s_currency = st.session_state.currency
+user_id = st.session_state.id
 if "df" not in st.session_state:
-        file_df = fetch_tx(s_username)
-        st.session_state.df = lg.sort_data(file_df)
-if st.session_state.df.empty:
- st.subheader("🔒 Locked")
- layout.show_sidebar()
- st.markdown("Make a transaction to unlock this page")
- st.stop()
+    st.session_state.df = lg.sort_data(fetch_tx())
 
+if not st.session_state.df["Type"].isin(["Income","Expense"]).any():
+      st.subheader("🔒 Locked")
+      layout.show_sidebar({"signed_out" : True,"pending_token" : ""})
+      st.markdown("Make a transaction to unlock this page")
+      st.stop()
 
 #Editing the datasets, changing date from string to date format
 
@@ -42,7 +42,7 @@ def analysis_metric(currency,total,daily_average,most_frequent,types):
 
 
 
-df = st.session_state.df
+df = st.session_state.df.copy()
 
 df["Date"] = pd.to_datetime(df["Date"],format="mixed")
 df["Week"] = df["Date"].dt.to_period("W")
@@ -51,7 +51,7 @@ df["Day"] = df["Date"].dt.day_name()
 df["Period"] = df["Date"].dt.date
  
 modes = layout.analysis_sidebar("h2h_switch")
-layout.show_sidebar()
+layout.show_sidebar({"signed_out" : True,"pending_token" : ""})
 graph_options = ["bar chart","donut chart","time series","multiple bar chart"]
 graph_info = GRAPH_INFO
 available_dates,box_name = alg.get_available_periods(df,modes)

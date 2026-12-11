@@ -1,10 +1,10 @@
-from api_connect import supabase,fetch_categories
+from api_connect import get_supabase_client,fetch_categories
 import streamlit as st
 import pandas as pd 
 from layout import clean_input
 import app_logic as lg
 #Fetch all historical transactions from the Supabase database
-transactions = supabase.table("Transactions").select("*").execute().data
+transactions = get_supabase_client().table("Transactions").select("*").execute().data
 
 #Master dictionary grouping all unique, cleaned items (spaces removed, title-cased) into their respective categories.
 categories_item = {"Food/Groceries" : ['Food', 'Bokku','Pastrie','Water','Egg','Drink','Fruit','Genngafoodstuff',
@@ -46,7 +46,7 @@ unique_users = unique_users.tolist()
 
 #Create a nested dictionary ("master_cabinet") giving each user a dedicated section mapping their categories to their unique IDs
 for users in unique_users:
-    user_category = fetch_categories(users)
+    user_category = fetch_categories()
     master_cabinent[users] = user_category
 #Cleaned the item column , stripped it and made it title to make it more uniform
 lg.clean_column(old_transaction,"Item")

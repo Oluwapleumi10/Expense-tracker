@@ -1,14 +1,7 @@
 from datetime import datetime 
 import streamlit as st
 
-def simple_date(date,mode):
-    if mode == "Week":
-        start_format = date.start_time.strftime("%d-%b")
-        end_format = date.end_time.strftime("%d-%b")
-        return f"{start_format}/{end_format}"
-    elif mode == "Month":
-        simple = date.strftime("%b %Y")
-        return simple
+
      
 def format_df(data,length,*target_column,need_emoji=False,**kwargs):
     CURRENCY = st.session_state.currency

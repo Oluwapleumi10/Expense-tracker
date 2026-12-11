@@ -1,9 +1,6 @@
 import pandas as pd
 from datetime import datetime
-from api_connect import fetch_tx
 import plotly.express as px
-from stylist import simple_date
-from utils import merge_column,analysis_column
 
 #A global with helps functions navigate labels
 GRAPH_INFO = {
@@ -12,6 +9,36 @@ GRAPH_INFO = {
             "Expense" : {"color":"red","y":"Expenses","x":"Total Amount","Month_title":"Monthly Expenses",
                         "Week_title":"Weekly Expenses","message":"spending","message2":"Expense"}
             }
+
+
+def simple_date(date,mode):
+    if mode == "Week":
+        start_format = date.start_time.strftime("%d-%b")
+        end_format = date.end_time.strftime("%d-%b")
+        return f"{start_format}/{end_format}"
+    elif mode == "Month":
+        simple = date.strftime("%b %Y")
+        return simple
+
+def merge_column(data,columnss,name):
+    column_a = columnss[0]
+    column_b = columnss[1]
+    data[name] = data[column_a].combine_first(data[column_b])
+    data.drop(columns=[column_a,column_b],inplace=True)
+
+def analysis_column(row):
+        difference = None
+        if row["Type"] == "Income":
+            difference =  row["Amount_y"] - row["Amount_x"]
+        elif row["Type"] == "Expense":
+            difference = row["Amount_x"] - row["Amount_y"]
+        return difference
+
+
+
+
+
+
 
 #create a dynamic date formatter for both month and weeks
 def format_multi(date,mode,no_year=False):
@@ -51,13 +78,14 @@ def graph_type(data,option,mode,g_type,user_choice=None):
             title_val = graph["Month_title"]
         sample = category_grouped_data
         fig = px.bar(sample,x="Amount", y="Category", orientation="h",hover_data={"Category" :False}, title=title_val, color_discrete_sequence=[graph["color"]])
+        fig.update_yaxes(categoryorder="total ascending")
    elif graph_options == "donut chart":
         category_grouped_data = data.groupby("Category")["Amount"].sum()
         sorted_data = category_grouped_data.sort_values(ascending=False)
         top5 = sorted_data[0:5]
         the_rest = sorted_data[5: ].sum()
         if the_rest > 0:
-             others = pd.Series([the_rest],index=["others"])
+             others = pd.Series([the_rest],index=["The rest"])
              donut_data = pd.concat([top5,others])
         else:
              donut_data = top5

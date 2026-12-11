@@ -1,13 +1,6 @@
 import pandas as pd 
-import streamlit as st
 from datetime import datetime
-from layout import clean_input
-from api_connect import fetch_categories,add_category,add_transaction
-
-BUDGET = "Budget"
-TRANSACTION = "Transaction_v2"
-CAT_TABLE = "Categories"
-
+import numpy as np
 
 def get_default_time():
    return datetime.now().date()
@@ -24,7 +17,6 @@ def sort_data(data,date_column="Date"):
 
 
 #Logic created to calculate balance by substracting total expense from income 
-@st.cache_data
 def calculate_balance(data,type_column="Type",income_column="Income",expense_column="Expense",bal_column="Initial balance"):
     initial = data[data[type_column] == bal_column]["Amount"].sum()
     total_income = data[data[type_column] == income_column]["Amount"].sum()
@@ -34,64 +26,58 @@ def calculate_balance(data,type_column="Type",income_column="Income",expense_col
 
 
 #Create an empty file ,to be able to make calculations for users that have empty transaction
-def default_file(types):
-    if types == "Tx":
-      file_df =  {"Date" : [],
+def default_file():
+   file_df =  {"Date" : [],
          "Category" : [],
          "Item" : [],
          "Amount" : [],
          "Type" : [],
-          "Username" : []} 
-    elif types == "Budget":
-       file_df = {"Date" : [],
-                 "Amount" : [],
-                 "Category" : [],
-                 "Username" : [],}
-    file_df = pd.DataFrame(file_df) 
-    return file_df 
+          "User_id" : []} 
+   file_df = pd.DataFrame(file_df) 
+   default_df = file_df.astype({"Item":"object","Category":"object","Type" : "object","User_id":"object"})
+   return default_df 
+
+def clean_input(input):
+   if input in ["",None]:
+    input = "Unspecified"
+   clean = input.strip()
+   return clean.title()
 
 
 #Organize all the data entry points the user inputed into a dictionary
-def data_clean(dates,items,amounts,typess,category,username):
+def data_clean(dates,items,amounts,typess,category,user_id):
     new_entry = {"Date" : str(dates),
         "Categories_id" : category,
          "Item" : clean_input(items),
          "Type" : typess,
          "Amount" : amounts,
-         "Username" : username,} 
+         "User_id" : user_id,} 
     return new_entry
 
 
 
-def transaction_logic(date,item,amount,types,category,username):
-    if types == "Budget":
-      table_loc = BUDGET
-    else:
-       table_loc = TRANSACTION
-    cate_raw = fetch_categories(username)
-    cate_data = list(cate_raw.keys())
+def transaction_logic(date,item,amount,types,cate_id,id):
     if amount > 0:
-      if category not in cate_data:
-        new_category = {"Category_name" : category,"Username" : username}   
-        category_id = add_category(new_category,CAT_TABLE)
-      else:
-        category_id = cate_raw[category]
-      transaction_data = data_clean(date,item,amount,types,category_id,username=username)
-      add_transaction(transaction_data,table_loc)
-      return True
+      transaction_data = data_clean(date,item,amount,types,cate_id,user_id=id)
+      return transaction_data
     else:
-        return False
+       return False
     
+def edit_data_logic(data,user_id,cate_dict):
+   if "Category" in data.columns:
+        data["Category"] = data["Category"].map(cate_dict)
+        data = data.rename(columns={"Category":"Categories_id"})
+   data["User_id"] = data["User_id"].fillna(user_id)
+   data["Item"] = data["Item"].apply(clean_input)
+   data["Date"] = data["Date"].astype(str)
+   return data
 
-
-def filtered_transaction(date,data,transaction_type,date_column="Date"):
-    filtered_data = data[data[date_column] == date]
-    if transaction_type == "Budget":
-       return filtered_data,None,None
-    else:
-       filtered_in = filtered_data[filtered_data["Type"] == "Income"].reset_index(drop=True)
-       filtered_out = filtered_data[filtered_data["Type"] == "Expense"].reset_index(drop=True)
-       return filtered_data,filtered_in,filtered_out
+def split_transaction(date,data,date_column="Date"):
+    #To get the income, expense and data of a particular date or period
+    filtered_data = data[data[date_column] == date].reset_index(drop=True)
+    filtered_in = filtered_data[filtered_data["Type"] == "Income"].reset_index(drop=True)
+    filtered_out = filtered_data[filtered_data["Type"] == "Expense"].reset_index(drop=True)
+    return filtered_data,filtered_in,filtered_out
 
 
 def unify_column(dataframe,column):
@@ -108,7 +94,7 @@ def item_to_category(category_dic):
    return item_to_cat
 
 
-@st.cache_data
+
 def get_min_max_date(data,get_stats,date_column="Date"):
    data_dates = pd.to_datetime(data[date_column],format="mixed")
    if get_stats == "min":
@@ -123,3 +109,9 @@ def get_min_max_date(data,get_stats,date_column="Date"):
 
 def clean_column(data,column):
    data[column].str.strip().str.title()
+
+def fill_required_column(data,required_col:list):
+   if data[required_col].isnull().any().any():
+      return True
+   else:
+      return False
