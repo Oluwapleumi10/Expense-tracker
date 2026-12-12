@@ -46,13 +46,15 @@ class SupaSafe:
          return SupaSafe(attr)
 
 
-
 def get_supabase_client():
     if "supabase_client" not in st.session_state:
-        st.session_state.supabase_client = create_client(st.secrets["SUPABASE_URL"],st.secrets["SUPABASE_KEY"],options=ClientOptions(flow_type="pkce"))
-    else:
-        pass
+        st.session_state.supabase_client = create_client(
+            st.secrets["SUPABASE_URL"],
+            st.secrets["SUPABASE_KEY"],
+            options=ClientOptions(flow_type="implicit")
+        )
     return st.session_state.supabase_client
+
 
 
 
