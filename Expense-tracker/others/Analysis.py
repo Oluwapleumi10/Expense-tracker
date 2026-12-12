@@ -8,17 +8,17 @@ import analysis_logic as alg
 import app_logic as lg
 from analysis_logic import GRAPH_INFO
 
-s_username = st.session_state.username
+display_name = st.session_state.display_name
 s_currency = st.session_state.currency
+user_id = st.session_state.id
 if "df" not in st.session_state:
-        file_df = fetch_tx(s_username)
-        st.session_state.df = lg.sort_data(file_df)
-if st.session_state.df.empty:
- st.subheader("🔒 Locked")
- layout.show_sidebar()
- st.markdown("Make a transaction to unlock this page")
- st.stop()
+    st.session_state.df = lg.sort_data(fetch_tx())
 
+if not st.session_state.df["Type"].isin(["Income","Expense"]).any():
+      st.subheader("🔒 Locked")
+      layout.show_sidebar({"signed_out" : True,"pending_token" : ""})
+      st.markdown("Make a transaction to unlock this page")
+      st.stop()
 
 #Editing the datasets, changing date from string to date format
 
@@ -42,7 +42,7 @@ def analysis_metric(currency,total,daily_average,most_frequent,types):
 
 
 
-df = st.session_state.df
+df = st.session_state.df.copy()
 
 df["Date"] = pd.to_datetime(df["Date"],format="mixed")
 df["Week"] = df["Date"].dt.to_period("W")
@@ -51,12 +51,14 @@ df["Day"] = df["Date"].dt.day_name()
 df["Period"] = df["Date"].dt.date
  
 modes = layout.analysis_sidebar("h2h_switch")
-layout.show_sidebar()
+layout.show_sidebar({"signed_out" : True,"pending_token" : ""})
 graph_options = ["bar chart","donut chart","time series","multiple bar chart"]
 graph_info = GRAPH_INFO
-available_dates,box_name = alg.get_availabe_dates(df,modes)
+available_dates,box_name = alg.get_available_periods(df,modes)
 option = st.selectbox(box_name,available_dates,key="tabs1",format_func=lambda x : alg.format_multi(x,modes),disabled=st.session_state.h2h_switch)
 filtered_df = df[df[modes] == option]
+joined_day = lg.get_min_max_date(df,"min")
+
 
 tabs1,tabs2,tabs3 = st.tabs(["Overview","Income","Expenses"])
 with tabs1:
@@ -102,15 +104,19 @@ with tabs2:
     filtered_data = filtered_df[filtered_df["Type"] == "Income"]
     selected_graph = st.selectbox("Select graph",graph_options,key="select_income_graph")
     if selected_graph == "multiple bar chart":
-        all_categories = alg.all_categories(filtered_data)
+        all_categories = alg.all_categories(filtered_data) #<- Get all the unique categories from the data
         category_choice = st.selectbox("Categories",all_categories,key="select_income_category")
         fig = alg.graph_type(filtered_data,selected_graph,modes,"Income",category_choice)
     else:
-        fig = alg.graph_type(filtered_data,selected_graph,modes,"Income")
+      if selected_graph == "time series":
+        graph_data = alg.get_series_data(filtered_data,option,mode=modes)
+      else:
+        graph_data = filtered_data
+      fig = alg.graph_type(graph_data,selected_graph,modes,"Income")
     fig.update_layout(dragmode=False)
     st.plotly_chart(fig) 
-    total_in,answer_in,score_board_in = alg.metric_logic(filtered_data,option,modes)
-    analysis_metric(s_currency,total_in,answer_in,score_board_in,"Income")
+    total_amount_in,average_amount_in,frequent_categories_in = alg.metric_logic(filtered_data,option,modes,joined_date=joined_day)
+    analysis_metric(s_currency,total_amount_in,average_amount_in,frequent_categories_in,"Income")
 with tabs3:
     filtered_data = filtered_df[filtered_df["Type"]== "Expense"]
     selected_graph = st.selectbox("Select graph",graph_options,key="select_expense_graph")
@@ -119,8 +125,12 @@ with tabs3:
         category_choice = st.selectbox("Categories",all_categories,key="select_expense_category")
         fig = alg.graph_type(filtered_data,selected_graph,modes,"Expense",category_choice)
     else:
-        fig = alg.graph_type(filtered_data,selected_graph,modes,"Expense")
+       if selected_graph == "time series":
+        graph_data = alg.get_series_data(filtered_data,option,mode=modes)
+       else:
+        graph_data = filtered_data
+       fig = alg.graph_type(graph_data,selected_graph,modes,"Expense")
     fig.update_layout(dragmode=False)
     st.plotly_chart(fig) 
-    total_ex,answer_ex,score_board_ex = alg.metric_logic(filtered_data,option,modes)
-    analysis_metric(s_currency,total_ex,answer_ex,score_board_ex,"Expense")
+    total_amount_ex,average_amount_ex,frequent_categories_ex = alg.metric_logic(filtered_data,option,modes,joined_date=joined_day)
+    analysis_metric(s_currency,total_amount_ex,average_amount_ex,frequent_categories_ex,"Expense")

@@ -7,3 +7,4 @@ streamlit-keyup
 streamlit-cookies-controller
 httpx
 bcrypt
+streamlit-javascript

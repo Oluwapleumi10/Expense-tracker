@@ -1,13 +1,9 @@
-import time
 import streamlit as st
 from difflib import get_close_matches
 from st_keyup import st_keyup
-from datetime import datetime,timedelta
-def clean_input(input):
-   clean = input.strip()
-   if clean == "":
-    clean = "Others"
-   return clean.title()
+from api_connect import get_supabase_client
+
+
 
 
 def change_state(state,value):
@@ -54,16 +50,20 @@ def analysis_sidebar(switch_key):
 
 
 
-def show_sidebar():
+def show_sidebar(preserve:dict=None):
    with st.sidebar:
-         controller = st.session_state.controller
-         st.write(f"You are logged in as {st.session_state.get("username","username")}")
+         st.write(f"You are logged in as {st.session_state.get("display_name","user")}")
          if st.button("Log out"):
-            controller.set("saved_username" , "", max_age = 0)
-            time.sleep(1)
-            st.session_state.username = {}
-            preserved = ["username","controller"]
-            for key in st.session_state.keys():
-              if key not in preserved:
-                del key
+            get_supabase_client().auth.sign_out()
+            if preserve:
+              #We assing the value of each key , to the key
+              for k,v in preserve.items():
+                 st.session_state[k] = v
+              preserved = list(preserve.keys())
+            else:
+               preserved = []
+            session_keys = list(st.session_state.keys())
+            for key in session_keys: #<- how do we do this cleanly
+               if key not in preserved:
+                  del st.session_state[key] 
             st.rerun()

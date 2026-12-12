@@ -1,38 +1,43 @@
 import streamlit as st
 import pandas as pd
-from api_connect import fetch_tx,fetch_budget,fetch_categories
+from api_connect import fetch_tx,fetch_categories,add_transaction,add_category,edit_transaction
 from datetime import timedelta
 import time
 import layout
 from layout import change_state,my_search_box
-from edit_mode import editor_toggle
-from stylist import format_df,format_amount,format_date
+from edit_mode import edit_data_mode
+from stylist import format_df,format_amount
 import app_logic as lg
 from utils import arrange_category
 
 
-layout.show_sidebar()
+layout.show_sidebar({"signed_out" : True,"pending_token" : ""})
 
-s_username = st.session_state.username
+#Get user's profile and save them to session state
+display_name = st.session_state.display_name
 s_currency = st.session_state.currency
-file_df = fetch_tx(username=s_username)
-if file_df.empty:
-    file_df = lg.default_file("Tx")
+user_id = st.session_state.id
+user_email = st.session_state.email
+
+if "cate_raw" not in st.session_state:
+    #cate_raw is a dictionary that contains category id and categories , which is universal for mapping categories and id 
+    st.session_state.cate_raw =  fetch_categories()
+
+if "df" not in st.session_state:
+    st.session_state.df = fetch_tx()
+    if st.session_state.df.empty:
+        st.session_state.df = lg.default_file()
+
+
+if st.session_state.df.empty:
     tx_types = ["Initial balance"]
-    st.markdown("You need to  record an initial balance before making transactions")
+    st.caption("You Need To  Record An Initial Balance Before Making Transactions")
 else:
-    tx_types = ["Expense" , "Income" ,"Budget"]
-st.session_state.df = file_df
+    tx_types = ["Expense" , "Income"]
+
 st.session_state.df = lg.sort_data(st.session_state.df)
 balance,_,_ = lg.calculate_balance(st.session_state.df)
 balancd_metric = st.metric(label="Balance" ,value=format_amount(balance,0,s_currency), delta="balance",delta_arrow="off")
-
-#Budget df 
-budget_df = fetch_budget(username=s_username)
-if budget_df.empty:
-    budget_df = lg.default_file("Budget")
-st.session_state.b_df = budget_df
-st.session_state.b_df = lg.sort_data(st.session_state.b_df)
 
 #Data entry interphase
 if "tx_counter" not in st.session_state:
@@ -53,8 +58,7 @@ with col_b:
 with col_c:
     st.button("▶",on_click=date_stepper,args=("+","master_date"))
 item_key = "item_box"
-cate_raw = fetch_categories(s_username)
-cate_data = list(cate_raw.keys())
+cate_data = list(st.session_state.cate_raw.keys())
 types = st.selectbox("Type",tx_types,key="types")
 category_data = arrange_category(cate_data,types)
 category = st.selectbox("Categories",category_data,key="categories")
@@ -64,23 +68,29 @@ item = my_search_box("Item",item_key,st.session_state.df["Item"],placeholder="Op
 amount = st.number_input("Amount",step=100.0,key=f"tx_amount{+ st.session_state.tx_counter}")
 
 if st.button("Add transactions"):
-    valid_transaction = lg.transaction_logic(date,item,amount,types,category,s_username)
-    if valid_transaction:
+    if category not in cate_data:
+            new_category = {"Category_name" : category,"User_id" : user_id}   
+            category_id = add_category(new_category,data="cate_raw")
+    else:
+            category_id = st.session_state.cate_raw[category]
+    transaction_data = lg.transaction_logic(date,item,amount,types,category_id,user_id)
+    if transaction_data:
+        add_transaction(transaction_data,data="df")
         st.success("Added!")
         st.session_state.tx_counter += 1
         change_state(item_key,"")
-        time.sleep(0.5)
+        time.sleep(0.8)
         st.rerun()
     else:
-        st.warning("Enter an amount")
-        time.sleep(0.5)
+        st.error("Enter a valid amount")
+        time.sleep(0.8)
         st.rerun()
 
 select_date = st.session_state.master_date
-daily_table,day_in,day_out = lg.filtered_transaction(select_date,st.session_state.df,types)
+daily_table,day_in,day_out = lg.split_transaction(select_date,st.session_state.df)
 if "editor_switch" not in st.session_state:
     st.session_state.editor_switch = False
-toggle = st.toggle("Edit mode", key="editor_switch",disabled=st.session_state.get("budget_toggle",False))
+toggle = st.toggle("Edit mode", key="editor_switch")
 if not st.session_state.editor_switch:
     col1,col2 = st.columns(2)
     with col1:
@@ -100,22 +110,20 @@ if not st.session_state.editor_switch:
         else:
             st.write(f"Money Out: {format_amount(money_lost,0,s_currency)} ")
 elif st.session_state.editor_switch:
-    editor_toggle("Transaction")
-
-
-b_df = st.session_state.b_df
-b_df["Month"] = pd.to_datetime(b_df["Date"]).dt.to_period("M")  
-b_months = b_df["Month"].unique() 
-if "budget_toggle" not in st.session_state:
-    st.session_state.budget_toggle = False 
-b_toggle = st.toggle("Edit Budget" , key="budget_toggle", disabled=st.session_state.get("editor_switch",False))
-if not st.session_state.budget_toggle:
-    st.subheader("Budget")
-    opt = st.selectbox("Select month" ,b_months, key="budget_months_for_app",format_func=format_date) 
-    month_budget,_,_ = lg.filtered_transaction(opt,b_df,"Budget","Month")
-    st.dataframe(month_budget[["Category" , "Amount"]].style.format(formatter = lambda x : format_amount(x,2,s_currency),subset=["Amount"]))
-elif st.session_state.budget_toggle:
-    editor_toggle("Budget")
+    st.caption("⚠ You're Required To Fill Up Categories , Type , Amount , Date Fields")
+    edited_data,deleted_ids = edit_data_mode(daily_table,types,st.session_state.master_date)
+    if st.button("Save"):
+       fill_column_message = lg.fill_required_column(edited_data,["Category","Amount","Type","Date"])
+       if fill_column_message:
+           st.error("Fill in all required column")
+           time.sleep(1)
+           st.rerun()
+       else:
+            final_edited = lg.edit_data_logic(edited_data,user_id,st.session_state.cate_raw)
+            edit_transaction(final_edited,deleted_ids,"df")#<- final_edited is a dataframe
+            st.success("Saved !")
+            time.sleep(0.5)
+            st.rerun()
 
 
 
