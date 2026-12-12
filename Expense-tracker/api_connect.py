@@ -122,9 +122,6 @@ def set_session(access_token,refresh_token):
     response = SupaSafe().auth.set_session(access_token,refresh_token)
     return response
 
-def exchange_code_for_session(auth_code):
-    response = SupaSafe().auth.exchange_code_for_session(auth_code)
-    return response
 
 def sign_in(email,password):
    response = SupaSafe().auth.sign_in_with_password({"email" : email, "password" : password})
