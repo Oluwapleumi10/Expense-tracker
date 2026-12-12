@@ -114,6 +114,10 @@ def verify_password(user_email,enter_password):
     SupaSafe().auth.sign_in_with_password({"email" : user_email,"password" : enter_password})
     return True
 
+def exchange_code_for_session(auth_code):
+    response = SupaSafe().auth.exchange_code_for_session({"auth_code": auth_code})
+    return response
+
 def set_session(access_token,refresh_token):
     response = SupaSafe().auth.set_session(access_token,refresh_token)
     return response
