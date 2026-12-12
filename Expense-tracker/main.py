@@ -1,5 +1,5 @@
 import streamlit as st
-from api_connect import fetch_user, get_supabase_client, update_user_info, set_session, update_signin_details,test_set_session
+from api_connect import fetch_user, get_supabase_client, update_user_info, set_session, exchange_code_for_session, update_signin_details,test_set_session
 from utils import set_displayname, change_password, change_phase, return_token
 from streamlit_javascript import st_javascript
 from urllib import parse
@@ -56,8 +56,17 @@ if st.session_state.signed_out == True:
 get_session = get_supabase_client().auth.get_session()
 if not get_session:
     raw_hash = st_javascript("await window.parent.location.hash", key=f"hash_widget_{st.session_state.main_counter['widget_counter']}")
-    if raw_hash == 0:
+    raw_search = st_javascript("await window.parent.location.search", key=f"query_widget_{st.session_state.main_counter['widget_counter']}")
+    if raw_hash == 0 or raw_search == 0:
         st.stop()
+
+    query_params = parse.parse_qs((raw_search or "").lstrip("?"))
+    if "code" in query_params:
+        exchange_code_for_session(query_params["code"][0])
+        st.session_state.password_recovery = True
+        st_javascript("window.parent.history.replaceState(null,'',window.parent.location.pathname)", key=f"clear_query_{st.session_state.main_counter['widget_counter']}")
+        time.sleep(0.3)
+        st.rerun()
         
     if raw_hash:
         key_value = raw_hash.lstrip("#")
@@ -117,27 +126,35 @@ if not get_session:
 else:
     active_user = get_supabase_client().auth.get_user()
     user_info = fetch_user()
+    if st.session_state.get("password_recovery"):
+        if "reset_password" not in st.session_state:
+            st.session_state.reset_password = change_password()
+            if not st.session_state.reset_password:
+                st.stop()
+
+    if "reset_password" in st.session_state:
+        message, updated = update_signin_details("password", st.session_state.reset_password)
+        if updated:
+            token = return_token(get_session, join=True)
+            controller.set("saved_token", value=token, max_age=1382400)
+            del st.session_state.reset_password
+            st.session_state.pop("password_recovery", None)
+        elif message == "New password should be different from the old password.":
+            st.error("Your new password is same as  your old password")
+            if st.button("OK", type="tertiary"):
+                st.session_state.pending_token = return_token(get_session, join=True)
+                del st.session_state.reset_password
+                st.session_state.pop("password_recovery", None)
+                st.rerun()
+            else:
+                st.stop()
+
     if not user_info[0]["Display name"]:
         display_name = set_displayname()
         if display_name:
             update_user_info({"Display name": display_name}, active_user.user.id)
             st.rerun()
     else:
-        if "reset_password" in st.session_state:
-            message, updated = update_signin_details("password", st.session_state.reset_password)
-            if updated:
-              token = return_token(get_session, join=True)
-              controller.set("saved_token", value=token, max_age=1382400)
-              del st.session_state.reset_password
-            elif message == "New password should be different from the old password.":
-                st.error("Your new password is same as  your old password")
-                if st.button("OK", type="tertiary"):
-                    st.session_state.pending_token  = return_token(get_session, join=True)
-                    del st.session_state.reset_password
-                    st.rerun()
-                else:
-                   st.stop()
-            
         st.session_state.email = active_user.user.email
         st.session_state.id = active_user.user.id
         st.session_state.currency = user_info[0]["Currency"]

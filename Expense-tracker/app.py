@@ -95,7 +95,7 @@ if not st.session_state.editor_switch:
     col1,col2 = st.columns(2)
     with col1:
         st.subheader("Income")
-        format_df(day_in[["Category","Amount"]],2,"Amount")
+        format_df(day_in[["Category","Amount"]],2,"Amount",currency=s_currency)
         money_made = day_in["Amount"].sum()
         if money_made > 0:
             st.success(f"Money In: {format_amount(money_made,0,s_currency)} ")
@@ -103,7 +103,7 @@ if not st.session_state.editor_switch:
             st.write(f"Money In: {format_amount(money_made,0,s_currency)} ")
     with col2:
         st.subheader("Expense")
-        format_df(day_out[["Category","Amount"]],2,"Amount")
+        format_df(day_out[["Category","Amount"]],2,"Amount",currency=s_currency)
         money_lost = day_out["Amount"].sum()
         if money_lost > 0:
             st.error(f"Money Out: {format_amount(money_lost,0,s_currency)} ")

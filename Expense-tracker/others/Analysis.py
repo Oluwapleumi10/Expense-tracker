@@ -72,10 +72,10 @@ with tabs1:
         for date in unique_dates:
             day = filtered_df[filtered_df["Period"] == date]
             balance,total_income,total_expense = lg.calculate_balance(day)
-            formatted_in,formatted_out,formatted_bal = expander_format(total_income,total_expense,balance=balance)
+            formatted_in,formatted_out,formatted_bal = expander_format(total_income,total_expense,balance=balance,currency=s_currency)
             with st.expander( f"{date} \u2003🟢{formatted_in} \u2003🔴{formatted_out}\u2003 ➡\u00A0{formatted_bal}"):  #Expander
                st_day = day[["Category","Amount","Type"]]
-               format_df(st_day,2,"Amount",hide_index=True)
+               format_df(st_day,2,"Amount",currency=s_currency,hide_index=True)
      elif st.session_state.h2h_switch:
         df["Timeline"] = df[modes]
         available_periods = df["Timeline"].unique()

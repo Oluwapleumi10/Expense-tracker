@@ -3,18 +3,18 @@ import streamlit as st
 
 
      
-def format_df(data,length,*target_column,need_emoji=False,**kwargs):
+def format_df(data,length,*target_column,currency,need_emoji=False,**kwargs):
     if need_emoji:
-        st.dataframe(data.style.format(formatter= lambda x : format_amount(x,length,CURRENCY,True),subset=list(target_column)),**kwargs)
+        st.dataframe(data.style.format(formatter= lambda x : format_amount(x,length,currency,True),subset=list(target_column)),**kwargs)
     else:
-       st.dataframe(data.style.format(formatter= lambda x : format_amount(x,length,CURRENCY),subset=list(target_column)),**kwargs)
+       st.dataframe(data.style.format(formatter= lambda x : format_amount(x,length,currency),subset=list(target_column)),**kwargs)
 
 
-def expander_format(income,expense,balance):
+def expander_format(income,expense,balance,currency):
     #Only filter income and expense
-    formatted_in = format_amount(income,1,CURRENCY)
-    formatted_out = format_amount(expense,1,CURRENCY)
-    formatted_bal = format_amount(balance,1,CURRENCY)
+    formatted_in = format_amount(income,1,currency)
+    formatted_out = format_amount(expense,1,currency)
+    formatted_bal = format_amount(balance,1,currency)
     return formatted_in,formatted_out,formatted_bal
 
 def format_amount(amount,format_lenght,currency,with_emoji=False):
