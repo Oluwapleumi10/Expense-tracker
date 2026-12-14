@@ -37,6 +37,7 @@ if "pending_token" in st.session_state:
         controller.set("saved_token",value="",max_age=0)
     else:
        controller.set("saved_token", value=st.session_state.pending_token, max_age=1382400)
+    st.session_state.cookie_value = st.session_state.pending_token
     del st.session_state["pending_token"]
 
 # A unified counter for checking attempt and creating new widget keys
@@ -135,19 +136,23 @@ else:
     if "reset_password" in st.session_state:
         message, updated = update_signin_details("password", st.session_state.reset_password)
         if updated:
-            token = return_token(get_session, join=True)
-            controller.set("saved_token", value=token, max_age=1382400)
             del st.session_state.reset_password
             st.session_state.pop("password_recovery", None)
         elif message == "New password should be different from the old password.":
             st.error("Your new password is same as  your old password")
             if st.button("OK", type="tertiary"):
-                st.session_state.pending_token = return_token(get_session, join=True)
                 del st.session_state.reset_password
                 st.session_state.pop("password_recovery", None)
                 st.rerun()
             else:
                 st.stop()
+
+    # Save the cookie again whenever the tokens have changed
+    if "reset_password" not in st.session_state:
+        token = return_token(get_session, join=True)
+        if st.session_state.get("cookie_value") != token:
+            controller.set("saved_token", value=token, max_age=1382400)
+            st.session_state.cookie_value = token
 
     if not user_info[0]["Display name"]:
         display_name = set_displayname()
