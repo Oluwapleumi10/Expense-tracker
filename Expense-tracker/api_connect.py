@@ -51,7 +51,7 @@ def get_supabase_client():
         st.session_state.supabase_client = create_client(
             st.secrets["SUPABASE_URL"],
             st.secrets["SUPABASE_KEY"],
-            options=ClientOptions(flow_type="implicit")
+            options=ClientOptions(flow_type="implicit", auto_refresh_token=False)
         )
     return st.session_state.supabase_client
 
